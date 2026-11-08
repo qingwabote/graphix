@@ -8,6 +8,7 @@
         "Unity.Entities.Hybrid",
         "Unity.Collections",
         "Unity.Mathematics",
+        "Unity.RenderPipelines.Universal.Runtime",
         "Bastard",
         "Bastard.Editor",
         "Bag"
