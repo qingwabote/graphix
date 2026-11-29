@@ -1,4 +1,3 @@
-using Bastard;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
@@ -11,12 +10,8 @@ namespace Graphix
     [RequireMatchingQueriesForUpdate]
     public partial struct JointAllocator : ISystem
     {
-        private static readonly Profile.Handle s_Profile = Profile.DefineEntry("JointAlloc");
-
         public void OnUpdate(ref SystemState state)
         {
-            using var scope = s_Profile.Auto();
-
             var SkinInfo = SystemAPI.GetComponentTypeHandle<SkinInfo>(true);
             var AnimationState = SystemAPI.GetComponentTypeHandle<AnimationState>(true);
             var ClipBinging = SystemAPI.GetBufferTypeHandle<ClipBinging>(true);
@@ -94,54 +89,49 @@ namespace Graphix
     [RequireMatchingQueriesForUpdate]
     public partial struct JointUpdater : ISystem
     {
-        private static readonly Profile.Handle s_ProfileHandle = Profile.DefineEntry("JointUpdate");
-
         [BurstCompile]
         public void OnUpdate(ref SystemState state)
         {
-            using (s_ProfileHandle.Auto())
+            var models = new NativeList<float4x4>(Allocator.Temp);
+            foreach (var (skin, nodes, source, offset) in SystemAPI.Query<SkinInfo, DynamicBuffer<SkinNode>, RefRW<JointSource>, JointOffset>())
             {
-                var models = new NativeList<float4x4>(Allocator.Temp);
-                foreach (var (skin, nodes, source, offset) in SystemAPI.Query<SkinInfo, DynamicBuffer<SkinNode>, RefRW<JointSource>, JointOffset>())
+                unsafe
                 {
-                    unsafe
+                    if (source.ValueRO.Value == null)
                     {
-                        if (source.ValueRO.Value == null)
+                        continue;
+                    }
+                }
+                models.Resize(nodes.Length + 1, NativeArrayOptions.UninitializedMemory);
+                models[0] = float4x4.identity;
+                ref var inverseBindMatrices = ref skin.JointMeta.Value.InverseBindMatrices;
+                ref var locations = ref skin.JointMeta.Value.Locations;
+                for (int i = 0; i < nodes.Length; i++)
+                {
+                    var node = nodes[i];
+                    var model = math.mul(models[node.Parent + 1], SystemAPI.GetComponent<LocalTransform>(node.Target).ToMatrix());
+
+                    var location = locations[i];
+                    if (location > -1)
+                    {
+                        var matrix = math.mul(model, inverseBindMatrices[location]);
+                        unsafe
                         {
-                            continue;
+                            float4x3* matrices = (float4x3*)((float*)source.ValueRO.Value->GetUnsafePtr() + (int)offset.Value);
+                            matrices[location] = new float4x3(
+                                new float4(matrix.c0.x, matrix.c0.y, matrix.c0.z, matrix.c3.x),
+                                new float4(matrix.c1.x, matrix.c1.y, matrix.c1.z, matrix.c3.y),
+                                new float4(matrix.c2.x, matrix.c2.y, matrix.c2.z, matrix.c3.z)
+                            );
                         }
                     }
-                    models.Resize(nodes.Length + 1, NativeArrayOptions.UninitializedMemory);
-                    models[0] = float4x4.identity;
-                    ref var inverseBindMatrices = ref skin.JointMeta.Value.InverseBindMatrices;
-                    ref var locations = ref skin.JointMeta.Value.Locations;
-                    for (int i = 0; i < nodes.Length; i++)
-                    {
-                        var node = nodes[i];
-                        var model = math.mul(models[node.Parent + 1], SystemAPI.GetComponent<LocalTransform>(node.Target).ToMatrix());
 
-                        var location = locations[i];
-                        if (location > -1)
-                        {
-                            var matrix = math.mul(model, inverseBindMatrices[location]);
-                            unsafe
-                            {
-                                float4x3* matrices = (float4x3*)((float*)source.ValueRO.Value->GetUnsafePtr() + (int)offset.Value);
-                                matrices[location] = new float4x3(
-                                    new float4(matrix.c0.x, matrix.c0.y, matrix.c0.z, matrix.c3.x),
-                                    new float4(matrix.c1.x, matrix.c1.y, matrix.c1.z, matrix.c3.y),
-                                    new float4(matrix.c2.x, matrix.c2.y, matrix.c2.z, matrix.c3.z)
-                                );
-                            }
-                        }
+                    models[i + 1] = model;
+                }
 
-                        models[i + 1] = model;
-                    }
-
-                    unsafe
-                    {
-                        source.ValueRW.Value = null;
-                    }
+                unsafe
+                {
+                    source.ValueRW.Value = null;
                 }
             }
         }
