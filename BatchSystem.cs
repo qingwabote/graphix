@@ -4,6 +4,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Rendering;
 using Unity.Transforms;
+using UnityEngine;
 
 namespace Graphix
 {
@@ -30,6 +31,8 @@ namespace Graphix
             {
                 var MaterialMeshInfo = SystemAPI.GetComponentTypeHandle<MaterialMeshInfo>(true);
                 var MaterialMeshInfoBuffered = SystemAPI.GetBufferTypeHandle<MaterialMeshInfoBuffered>(true);
+                var LocalToWorld = SystemAPI.GetComponentTypeHandle<LocalToWorld>(true);
+                var RenderFilterSettings = SystemAPI.GetComponentTypeHandle<RenderFilterSettings>(true);
 
                 state.EntityManager.CompleteDependencyBeforeRO<LocalToWorld>();
 
@@ -39,9 +42,15 @@ namespace Graphix
                     using var batcher = m_Queue.Auto(in chunk);
 
                     var mms = chunk.GetNativeArray(ref MaterialMeshInfo);
+                    var localToWorlds = chunk.GetNativeArray(ref LocalToWorld);
+                    var masks = chunk.GetNativeArray(ref RenderFilterSettings);
                     for (int entity = 0; entity < chunk.Count; entity++)
                     {
-                        batcher.Add(mms[entity].Material, mms[entity].Mesh, entity);
+                        batcher.Add(new Instance
+                        {
+                            objectToWorld = localToWorlds[entity].Value,
+                            renderingLayerMask = masks.Length > 0 ? masks[entity].RenderingLayerMask : RenderingLayerMask.defaultRenderingLayerMask
+                        }, mms[entity].Material, mms[entity].Mesh, entity);
                     }
                 }
 
@@ -51,13 +60,20 @@ namespace Graphix
                     using var batcher = m_Queue.Auto(in chunk);
 
                     var materialMeshAccessor = chunk.GetBufferAccessor(ref MaterialMeshInfoBuffered);
+                    var localToWorlds = chunk.GetNativeArray(ref LocalToWorld);
+                    var masks = chunk.Has(ref RenderFilterSettings) ? chunk.GetNativeArray(ref RenderFilterSettings) : default;
 
                     for (int entity = 0; entity < chunk.Count; entity++)
                     {
                         var mmb = materialMeshAccessor[entity];
+                        var instance = new Instance
+                        {
+                            objectToWorld = localToWorlds[entity].Value,
+                            renderingLayerMask = masks.Length > 0 ? masks[entity].RenderingLayerMask : RenderingLayerMask.defaultRenderingLayerMask
+                        };
                         for (int element = 0; element < mmb.Length; element++)
                         {
-                            batcher.Add(mmb[element].Material, mmb[element].Mesh, entity, element);
+                            batcher.Add(instance, mmb[element].Material, mmb[element].Mesh, entity, element);
                         }
                     }
                 }

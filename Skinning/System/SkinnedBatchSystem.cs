@@ -27,6 +27,8 @@ namespace Graphix
         {
             var MaterialMeshInfoBuffered = SystemAPI.GetBufferTypeHandle<MaterialMeshInfoBuffered>(true);
             var SkinInfo = SystemAPI.GetComponentTypeHandle<SkinInfo>(true);
+            var LocalToWorld = SystemAPI.GetComponentTypeHandle<LocalToWorld>(true);
+            var RenderFilterSettings = SystemAPI.GetComponentTypeHandle<RenderFilterSettings>(true);
 
             state.EntityManager.CompleteDependencyBeforeRO<LocalToWorld>();
 
@@ -36,16 +38,23 @@ namespace Graphix
 
                 var materialMeshAccessor = chunk.GetBufferAccessor(ref MaterialMeshInfoBuffered);
 
-                var SkinInfos = chunk.GetNativeArray(ref SkinInfo);
+                var skinInfos = chunk.GetNativeArray(ref SkinInfo);
+                var localToWorlds = chunk.GetNativeArray(ref LocalToWorld);
+                var masks = chunk.GetNativeArray(ref RenderFilterSettings);
                 for (int entity = 0; entity < chunk.Count; entity++)
                 {
                     var mmb = materialMeshAccessor[entity];
-                    var skin = SkinInfos[entity];
+                    var skin = skinInfos[entity];
                     var jointMetaHash = skin.JointMeta.GetDataHash();
+                    var instance = new Instance
+                    {
+                        objectToWorld = localToWorlds[entity].Value,
+                        renderingLayerMask = masks.Length > 0 ? masks[entity].RenderingLayerMask : RenderingLayerMask.defaultRenderingLayerMask
+                    };
                     for (int i = 0; i < mmb.Length; i++)
                     {
                         var length = m_Queue.Length;
-                        ref var batch = ref batcher.Add(mmb[i].Material, mmb[i].Mesh, entity, i, (int)jointMetaHash);
+                        ref var batch = ref batcher.Add(instance, mmb[i].Material, mmb[i].Mesh, entity, i, (int)jointMetaHash);
                         if (m_Queue.Length != length)
                         {
                             var store = PoseCache.Get(skin.JointMeta).GetStore(skin.Baking);

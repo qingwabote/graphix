@@ -85,12 +85,13 @@ namespace Unity.Rendering
                         overrideSceneCullingMask = overrideSceneCullingMask,
                         matProps = s_MPB
                     };
-                    Graphics.RenderMeshInstanced(rp, mesh, 0, batch.LocalToWorlds.AsArray().Reinterpret<Matrix4x4>(), batch.Count);
+                    Graphics.RenderMeshInstanced(rp, mesh, 0, batch.Instances.AsArray(), batch.Count);
                 }
                 else
                 {
                     if (batch.PropertyAcquired)
                     {
+                        var instances = batch.Instances.AsArray();
                         for (int i = 0; i < batch.Count; i++)
                         {
                             s_MPB.Clear();
@@ -100,9 +101,10 @@ namespace Unity.Rendering
                                 camera = camera,
                                 sceneCullingMask = sceneCullingMask,
                                 overrideSceneCullingMask = overrideSceneCullingMask,
-                                matProps = s_MPB
+                                matProps = s_MPB,
+                                renderingLayerMask = instances[i].renderingLayerMask
                             };
-                            Graphics.RenderMesh(rp, mesh, 0, batch.LocalToWorlds.ElementAt(i));
+                            Graphics.RenderMesh(rp, mesh, 0, instances[i].objectToWorld);
                         }
                     }
                     else
@@ -111,11 +113,13 @@ namespace Unity.Rendering
                         {
                             camera = camera,
                             sceneCullingMask = sceneCullingMask,
-                            overrideSceneCullingMask = overrideSceneCullingMask,
+                            overrideSceneCullingMask = overrideSceneCullingMask
                         };
+                        var instances = batch.Instances.AsArray();
                         for (int i = 0; i < batch.Count; i++)
                         {
-                            Graphics.RenderMesh(rp, mesh, 0, batch.LocalToWorlds.ElementAt(i));
+                            rp.renderingLayerMask = instances[i].renderingLayerMask;
+                            Graphics.RenderMesh(rp, mesh, 0, instances[i].objectToWorld);
                         }
                     }
 

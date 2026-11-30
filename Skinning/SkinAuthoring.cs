@@ -119,6 +119,11 @@ namespace Graphix
                     Mesh = renderers[i].sharedMesh
                 };
             }
+
+            if (renderers.Length > 0)
+            {
+                AddComponent(entity, new RenderFilterSettings { RenderingLayerMask = renderers[0].renderingLayerMask });
+            }
         }
     }
 #endif
