@@ -4,6 +4,9 @@ using Unity.Transforms;
 
 namespace Graphix
 {
+    [UpdateBefore(typeof(JointAllocator))]
+    public partial struct AnimationTimeStepper : ISystem { }
+
     [WorldSystemFilter(WorldSystemFilterFlags.Default | WorldSystemFilterFlags.Editor)]
     [UpdateBefore(typeof(TransformSystemGroup))]
     public partial struct JointAllocator : ISystem { }
@@ -11,9 +14,6 @@ namespace Graphix
     [WorldSystemFilter(WorldSystemFilterFlags.Default | WorldSystemFilterFlags.Editor)]
     [UpdateAfter(typeof(JointAllocator)), UpdateBefore(typeof(TransformSystemGroup))]
     public partial class AnimationSamplerGroup : ComponentSystemGroup { }
-
-    [UpdateAfter(typeof(AnimationSamplerGroup))]
-    public partial struct AnimationTimeStepper : ISystem { }
 
     [WorldSystemFilter(WorldSystemFilterFlags.Default | WorldSystemFilterFlags.Editor)]
     [UpdateAfter(typeof(AnimationSamplerGroup))]

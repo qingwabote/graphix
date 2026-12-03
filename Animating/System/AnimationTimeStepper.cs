@@ -1,6 +1,5 @@
 using Unity.Burst;
 using Unity.Entities;
-using Unity.Mathematics;
 
 namespace Graphix
 {
@@ -12,21 +11,9 @@ namespace Graphix
         {
             foreach (var (animation, bingings) in SystemAPI.Query<RefRW<AnimationState>, DynamicBuffer<ClipBinging>>())
             {
-                ref var binging = ref bingings.ElementAt(animation.ValueRO.Index);
-                var duration = binging.Blob.Value.Duration;
-                var time = animation.ValueRO.Time;
+                ref var clip = ref bingings.ElementAt(animation.ValueRO.Index);
 
-                if (time < duration)
-                {
-                    time += SystemAPI.Time.DeltaTime;
-                    time = math.min(time, duration);
-                }
-                else
-                {
-                    time = 0f;
-                }
-
-                animation.ValueRW.Time = time;
+                animation.ValueRW.Time = (animation.ValueRO.Time + SystemAPI.Time.DeltaTime) % clip.Duration;
             }
         }
     }

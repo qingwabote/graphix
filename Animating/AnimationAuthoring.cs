@@ -13,6 +13,8 @@ namespace Graphix
     {
         public BlobAssetReference<Clip> Blob;
         public int TargetIndex;
+
+        public float Duration => Blob.Value.Duration;
     }
 #if UNITY_EDITOR
     class AnimationAuthoring : MonoBehaviour
